@@ -6,17 +6,24 @@ FastAPI routes wrap calls with concurrent.futures; sync agent calls via asyncio.
 Reads MIKROTIK_HOST, MIKROTIK_USER, MIKROTIK_PASS, MIKROTIK_PORT from environment.
 """
 import os
-import random
+import secrets
 import string
 import librouteros
 
 
 def _connect():
     """Open a fresh RouterOS API connection. Caller must close it."""
+    host = os.environ.get("MIKROTIK_HOST")
+    user = os.environ.get("MIKROTIK_USER")
+    password = os.environ.get("MIKROTIK_PASS")
+    if not host or not user or not password:
+        raise EnvironmentError(
+            "MIKROTIK_HOST, MIKROTIK_USER, and MIKROTIK_PASS must be set"
+        )
     return librouteros.connect(
-        host=os.environ["MIKROTIK_HOST"],
-        username=os.environ["MIKROTIK_USER"],
-        password=os.environ["MIKROTIK_PASS"],
+        host=host,
+        username=user,
+        password=password,
         port=int(os.environ.get("MIKROTIK_PORT", 8728)),
     )
 
@@ -79,20 +86,27 @@ def generate_vouchers(
     Create `quantity` hotspot users on MikroTik and return [{username, password}].
     Username = prefix + 6 random alphanumeric chars (uppercase).
     Password = 8 random alphanumeric chars (mixed case + digits).
+    Raises RuntimeError if creation fails, listing already-created usernames for cleanup.
     """
     api = _connect()
     try:
         generated = []
         for _ in range(quantity):
-            suffix = "".join(random.choices(string.ascii_uppercase + string.digits, k=6))
+            suffix = "".join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(6))
             username = f"{prefix}{suffix}" if prefix else suffix
-            password = "".join(random.choices(string.ascii_letters + string.digits, k=8))
+            password = "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(8))
             params: dict = {"name": username, "password": password, "profile": profile}
             if uptime_limit:
                 params["limit-uptime"] = uptime_limit
             if data_limit:
                 params["limit-bytes-total"] = data_limit
-            api(cmd="/ip/hotspot/user/add", **params)
+            try:
+                api(cmd="/ip/hotspot/user/add", **params)
+            except Exception as exc:
+                created = [v["username"] for v in generated]
+                raise RuntimeError(
+                    f"Failed to create voucher {username!r}: {exc}. Already created: {created}"
+                ) from exc
             generated.append({"username": username, "password": password})
         return generated
     finally:
