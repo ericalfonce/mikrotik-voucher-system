@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 # --- Auth ---
@@ -30,7 +30,7 @@ class VoucherOut(BaseModel):
 
 class GenerateRequest(BaseModel):
     profile: str
-    quantity: int
+    quantity: int = Field(gt=0, le=200)
     prefix: str = ""
     uptime_limit: Optional[str] = None
     data_limit: Optional[str] = None

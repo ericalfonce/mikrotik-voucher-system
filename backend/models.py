@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy import Column, Integer, String, Boolean, DateTime
 from .database import Base
 
@@ -10,7 +10,7 @@ class User(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     username = Column(String(100), unique=True, nullable=False)
     hashed_password = Column(String(255), nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
 
 class Voucher(Base):
@@ -26,7 +26,7 @@ class Voucher(Base):
     is_active = Column(Boolean, default=True, nullable=False)
     used_by = Column(String(100), nullable=True)    # MAC address of first connected device
     used_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
 
 class HotspotSession(Base):
@@ -34,9 +34,9 @@ class HotspotSession(Base):
     __tablename__ = "sessions"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    mac = Column(String(50), unique=True, nullable=False)
+    mac = Column(String(17), unique=True, nullable=False)
     ip = Column(String(50), nullable=True)
     username = Column(String(100), nullable=True)
     uptime = Column(String(50), nullable=True)
     idle_time = Column(String(50), nullable=True)
-    synced_at = Column(DateTime, default=datetime.utcnow)
+    synced_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
