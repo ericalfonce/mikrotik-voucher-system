@@ -1,64 +1,42 @@
-import uuid
 from datetime import datetime
-from sqlalchemy import String, Boolean, DateTime, Text, Integer
-from sqlalchemy.dialects.postgresql import UUID, JSONB
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import Column, Integer, String, Boolean, DateTime
 from .database import Base
 
 
 class User(Base):
+    """Boss login accounts."""
     __tablename__ = "users"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    username: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
-    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
-    role: Mapped[str] = mapped_column(String(50), default="admin")
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    username = Column(String(100), unique=True, nullable=False)
+    hashed_password = Column(String(255), nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
 
 
 class Voucher(Base):
+    """MikroTik hotspot users (vouchers). Password is NULL for walk-in synced vouchers."""
     __tablename__ = "vouchers"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    code: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
-    profile: Mapped[str] = mapped_column(String(100), nullable=False)
-    uptime_limit: Mapped[str | None] = mapped_column(String(50))
-    data_limit: Mapped[str | None] = mapped_column(String(50))
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
-    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
-    used_by: Mapped[str | None] = mapped_column(String(100))
-    used_at: Mapped[datetime | None] = mapped_column(DateTime)
-    deleted_at: Mapped[datetime | None] = mapped_column(DateTime)
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    username = Column(String(100), unique=True, nullable=False, index=True)
+    password = Column(String(100), nullable=True)   # only set for dashboard-generated vouchers
+    profile = Column(String(100), nullable=False)
+    uptime_limit = Column(String(50), nullable=True)
+    data_limit = Column(String(50), nullable=True)
+    is_active = Column(Boolean, default=True, nullable=False)
+    used_by = Column(String(100), nullable=True)    # MAC address of first connected device
+    used_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
 
 
 class HotspotSession(Base):
+    """Active MikroTik hotspot sessions. Truncated + re-inserted every 30s sync cycle."""
     __tablename__ = "sessions"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    mac: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
-    ip: Mapped[str | None] = mapped_column(String(50))
-    username: Mapped[str | None] = mapped_column(String(100))
-    uptime: Mapped[str | None] = mapped_column(String(50))
-    idle_time: Mapped[str | None] = mapped_column(String(50))
-    synced_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
-
-
-class Profile(Base):
-    __tablename__ = "profiles"
-
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    name: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
-    price_tzs: Mapped[int] = mapped_column(Integer, default=0)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
-
-
-class Command(Base):
-    __tablename__ = "commands"
-
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    type: Mapped[str] = mapped_column(String(50), nullable=False)  # 'generate' | 'revoke'
-    payload: Mapped[dict] = mapped_column(JSONB, nullable=False)
-    status: Mapped[str] = mapped_column(String(50), default="pending")  # pending|done|failed
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
-    executed_at: Mapped[datetime | None] = mapped_column(DateTime)
-    error: Mapped[str | None] = mapped_column(Text)
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    mac = Column(String(50), unique=True, nullable=False)
+    ip = Column(String(50), nullable=True)
+    username = Column(String(100), nullable=True)
+    uptime = Column(String(50), nullable=True)
+    idle_time = Column(String(50), nullable=True)
+    synced_at = Column(DateTime, default=datetime.utcnow)
