@@ -12,12 +12,12 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "lib"))
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from slowapi import Limiter, _rate_limit_exceeded_handler
-from slowapi.util import get_remote_address
+from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
 from .database import engine, Base, SessionLocal
 from .seed import seed_admin
+from .limiter import limiter
 from .routers import auth, vouchers, sessions, dashboard
 
 
@@ -30,9 +30,6 @@ async def lifespan(app: FastAPI):
     finally:
         db.close()
     yield
-
-
-limiter = Limiter(key_func=get_remote_address)
 
 app = FastAPI(title="MikroTik Voucher API", lifespan=lifespan)
 app.state.limiter = limiter
