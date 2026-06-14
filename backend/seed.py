@@ -1,6 +1,7 @@
 import os
 import logging
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 from .models import User
 from .auth import hash_password
 
@@ -16,6 +17,10 @@ def seed_admin(db: Session) -> None:
     exists = db.query(User).filter_by(username=username).first()
     if exists:
         return
-    db.add(User(username=username, hashed_password=hash_password(password)))
-    db.commit()
-    log.info("Seeded admin user: %s", username)
+    try:
+        db.add(User(username=username, hashed_password=hash_password(password)))
+        db.commit()
+        log.info("Seeded admin user: %s", username)
+    except IntegrityError:
+        db.rollback()
+        log.info("Admin user already exists (concurrent startup): %s", username)

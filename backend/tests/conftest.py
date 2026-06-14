@@ -1,10 +1,10 @@
 """
 Set required env vars BEFORE any backend module is imported.
-TestClient uses SQLite so tests run without PostgreSQL.
+TestClient uses SQLite in-memory so tests run without PostgreSQL.
 """
 import os
 
-os.environ.setdefault("DATABASE_URL", "sqlite:///./test.db")
+os.environ.setdefault("DATABASE_URL", "sqlite:///:memory:")
 os.environ.setdefault("JWT_SECRET", "test-jwt-secret-key-for-tests-only")
 os.environ.setdefault("JWT_EXPIRE_MINUTES", "60")
 os.environ.setdefault("SYNC_SECRET", "test-sync-secret")
@@ -25,9 +25,9 @@ from backend.main import app
 
 @pytest.fixture(autouse=True)
 def reset_db():
-    """Fresh SQLite DB for each test."""
+    """Fresh in-memory SQLite DB for each test."""
     engine = create_engine(
-        "sqlite:///./test.db", connect_args={"check_same_thread": False}
+        "sqlite:///:memory:", connect_args={"check_same_thread": False}
     )
     Base.metadata.create_all(bind=engine)
     TestSession = sessionmaker(bind=engine)
@@ -42,6 +42,7 @@ def reset_db():
     app.dependency_overrides[get_db] = override_get_db
     yield
     Base.metadata.drop_all(bind=engine)
+    engine.dispose()
     app.dependency_overrides.clear()
 
 
