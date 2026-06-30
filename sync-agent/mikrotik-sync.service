@@ -1,0 +1,18 @@
+[Unit]
+Description=MikroTik Voucher Sync Agent
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=www-data
+WorkingDirectory=/opt/mikrotik-voucher-system
+EnvironmentFile=/opt/mikrotik-voucher-system/.env
+ExecStart=/opt/mikrotik-voucher-system/venv/bin/python /opt/mikrotik-voucher-system/sync-agent/agent.py
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
