@@ -1,8 +1,11 @@
 // src/pages/Vouchers.tsx
 import { useEffect, useState, useCallback } from 'react'
+import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
-import { getVouchers, revokeVoucher, type Voucher } from '@/api/vouchers'
+import { getVouchers, revokeVoucher, type Voucher, type GeneratedVoucher } from '@/api/vouchers'
 import { VoucherTable } from '@/components/VoucherTable'
+import { GenerateModal } from '@/components/GenerateModal'
+import { ExportButtons } from '@/components/ExportButtons'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -26,6 +29,10 @@ export function Vouchers() {
   // Revoke confirm dialog
   const [revokeTarget, setRevokeTarget] = useState<string | null>(null)
   const [revoking, setRevoking] = useState(false)
+
+  // Generate modal
+  const [showGenerate, setShowGenerate] = useState(false)
+  const [lastGenerated, setLastGenerated] = useState<GeneratedVoucher[]>([])
 
   const load = useCallback(async (isInitial = false) => {
     try {
@@ -112,7 +119,13 @@ export function Vouchers() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold">Vouchers</h1>
-        {/* Generate and Export buttons added in Tasks 12 & 13 */}
+        <div className="flex gap-2">
+          <Button onClick={() => setShowGenerate(true)}>
+            <Plus size={16} className="mr-1" />
+            Generate
+          </Button>
+          <ExportButtons vouchers={vouchers} lastGenerated={lastGenerated} />
+        </div>
       </div>
 
       {/* Filter bar */}
@@ -187,6 +200,12 @@ export function Vouchers() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <GenerateModal
+        open={showGenerate}
+        onClose={() => setShowGenerate(false)}
+        onGenerated={(v) => { setLastGenerated(v); load(false) }}
+      />
     </div>
   )
 }
