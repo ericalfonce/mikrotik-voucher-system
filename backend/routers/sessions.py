@@ -15,6 +15,8 @@ def _run_mt(fn, *args, timeout=15):
     try:
         with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
             return pool.submit(fn, *args).result(timeout=timeout)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"MikroTik unreachable: {e}")
 
