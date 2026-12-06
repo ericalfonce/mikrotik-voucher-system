@@ -20,8 +20,8 @@ export function Layout() {
   }
 
   return (
-    <div className="flex h-screen bg-background">
-      <aside className="w-56 flex flex-col border-r border-border bg-card">
+    <div className="flex min-h-screen bg-background">
+      <aside className="hidden w-56 flex-col border-r border-border bg-card md:flex">
         <div className="px-6 py-5 border-b border-border">
           <span className="font-bold text-sm text-foreground">MikroTik Vouchers</span>
         </div>
@@ -54,9 +54,31 @@ export function Layout() {
           </button>
         </div>
       </aside>
-      <main className="flex-1 overflow-auto p-6">
+      <main className="min-w-0 flex-1 overflow-auto p-4 pb-24 sm:p-6 md:pb-6">
         <Outlet />
       </main>
+      <nav className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-4 border-t border-border bg-card/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+        {nav.map(({ to, label, icon: Icon }) => (
+          <NavLink
+            key={to}
+            to={to}
+            className={({ isActive }) => cn(
+              'flex min-h-16 flex-col items-center justify-center gap-1 text-xs',
+              isActive ? 'text-foreground' : 'text-muted-foreground'
+            )}
+          >
+            <Icon size={19} />
+            {label}
+          </NavLink>
+        ))}
+        <button
+          onClick={handleLogout}
+          className="flex min-h-16 flex-col items-center justify-center gap-1 text-xs text-muted-foreground"
+        >
+          <LogOut size={19} />
+          Logout
+        </button>
+      </nav>
     </div>
   )
 }

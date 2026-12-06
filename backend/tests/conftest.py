@@ -31,6 +31,9 @@ def reset_db():
     connection alive for the whole test and bind the session factory to it —
     otherwise create_all and each TestSession() would see separate empty DBs.
     """
+    # SlowAPI keeps counters in process-wide memory; isolate every test just
+    # like the database so unrelated login tests cannot rate-limit each other.
+    app.state.limiter.reset()
     engine = create_engine(
         "sqlite:///:memory:", connect_args={"check_same_thread": False}
     )

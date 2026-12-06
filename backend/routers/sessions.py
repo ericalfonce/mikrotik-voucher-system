@@ -1,6 +1,5 @@
-from datetime import datetime, timezone
 import concurrent.futures
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
 
 from ..database import get_db
@@ -9,6 +8,26 @@ from ..models import HotspotSession
 from ..schemas import SessionSyncPayload
 
 router = APIRouter(tags=["sessions"])
+
+
+def _replace_cached_sessions(db: Session, sessions: list[dict]) -> list[HotspotSession]:
+    """Atomically replace the session snapshot and return the persisted rows."""
+    db.query(HotspotSession).delete()
+    rows = [
+        HotspotSession(
+            mac=item["mac"],
+            ip=item.get("ip"),
+            username=item.get("username"),
+            uptime=item.get("uptime"),
+            idle_time=item.get("idle_time"),
+        )
+        for item in sessions
+    ]
+    db.add_all(rows)
+    db.commit()
+    for row in rows:
+        db.refresh(row)
+    return rows
 
 
 def _run_mt(fn, *args, timeout=15):
@@ -23,34 +42,25 @@ def _run_mt(fn, *args, timeout=15):
 
 @router.post("/sync/sessions", dependencies=[Depends(verify_sync_secret)])
 def sync_sessions(payload: SessionSyncPayload, db: Session = Depends(get_db)):
-    db.query(HotspotSession).delete()
-    for item in payload.sessions:
-        db.add(HotspotSession(
-            mac=item.mac,
-            ip=item.ip,
-            username=item.username,
-            uptime=item.uptime,
-            idle_time=item.idle_time,
-        ))
-    db.commit()
+    _replace_cached_sessions(db, [item.model_dump() for item in payload.sessions])
     return {"synced": len(payload.sessions)}
 
 
 @router.get("/sessions/active")
-def active_sessions(_=Depends(get_current_user)):
-    """Live data directly from MikroTik — not from DB."""
+def active_sessions(
+    response: Response,
+    db: Session = Depends(get_db),
+    _=Depends(get_current_user),
+):
+    """Return live sessions, falling back to the last successful snapshot."""
     import mikrotik
-    raw = _run_mt(mikrotik.get_active_sessions)
-    now = datetime.now(timezone.utc)
-    return [
-        {
-            "id": 0,
-            "mac": s["mac"],
-            "ip": s.get("ip"),
-            "username": s.get("username"),
-            "uptime": s.get("uptime"),
-            "idle_time": s.get("idle_time"),
-            "synced_at": now.isoformat(),
-        }
-        for s in raw
-    ]
+    try:
+        raw = _run_mt(mikrotik.get_active_sessions)
+        response.headers["X-Data-Source"] = "live"
+        return _replace_cached_sessions(db, raw)
+    except HTTPException:
+        cached = db.query(HotspotSession).order_by(HotspotSession.id).all()
+        if not cached:
+            raise
+        response.headers["X-Data-Source"] = "cache"
+        return cached

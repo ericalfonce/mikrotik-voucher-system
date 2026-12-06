@@ -114,13 +114,18 @@ via `/system/scheduler` (requires RouterOS 7+).
 | GET | `/vouchers/profiles` | List hotspot profiles from router |
 | POST | `/vouchers/generate` | Generate N vouchers on the router |
 | DELETE | `/vouchers/{username}` | Revoke a voucher |
-| GET | `/sessions/active` | Live active hotspot sessions (direct router query) |
+| GET | `/sessions/active` | Live active sessions, with last-sync fallback when the router is unavailable |
 | POST | `/sync/vouchers` | Sync agent/router ingest endpoint (requires `X-Sync-Secret`) |
 | POST | `/sync/sessions` | Sync agent/router ingest endpoint (requires `X-Sync-Secret`) |
 | GET | `/health` | Health check |
 
 All routes except `/auth/login`, `/sync/*`, and `/health` require a bearer
 JWT from `/auth/login`.
+
+`GET /sessions/active` returns an `X-Data-Source` response header (`live` or
+`cache`). A successful live query also refreshes the database snapshot, so the
+dashboard count and sessions view remain useful when the router is temporarily
+unreachable.
 
 ## Testing
 
