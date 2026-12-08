@@ -1,6 +1,6 @@
 // src/pages/Vouchers.tsx
 import { useEffect, useState, useCallback } from 'react'
-import { Plus } from 'lucide-react'
+import { Check, Copy, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { getVouchers, revokeVoucher, type Voucher, type GeneratedVoucher } from '@/api/vouchers'
 import { VoucherTable } from '@/components/VoucherTable'
@@ -29,6 +29,9 @@ export function Vouchers() {
   // Revoke confirm dialog
   const [revokeTarget, setRevokeTarget] = useState<string | null>(null)
   const [revoking, setRevoking] = useState(false)
+  const [selectedUsernames, setSelectedUsernames] = useState<string[]>([])
+  const [bulkRevokeTargets, setBulkRevokeTargets] = useState<string[]>([])
+  const [copyState, setCopyState] = useState<'idle' | 'copied'>('idle')
 
   // Generate modal
   const [showGenerate, setShowGenerate] = useState(false)
@@ -62,15 +65,23 @@ export function Vouchers() {
   }, [load])
 
   async function handleConfirmRevoke() {
-    if (!revokeTarget) return
+    const targets = revokeTarget === '' ? bulkRevokeTargets : revokeTarget ? [revokeTarget] : []
+    if (targets.length === 0) return
     setRevoking(true)
     try {
-      await revokeVoucher(revokeTarget)
-      toast.success(`Voucher "${revokeTarget}" revoked`)
+      const results = await Promise.allSettled(targets.map((username) => revokeVoucher(username)))
+      const succeeded = results.filter((result) => result.status === 'fulfilled').length
+      const failed = targets.length - succeeded
+      if (succeeded > 0) {
+        toast.success(`${succeeded} voucher${succeeded === 1 ? '' : 's'} revoked`)
+        setSelectedUsernames((selected) => selected.filter((username) => !targets.includes(username)))
+      }
+      if (failed > 0) toast.error(`Could not revoke ${failed} voucher${failed === 1 ? '' : 's'}`)
       setRevokeTarget(null)
-      load(false)
+      setBulkRevokeTargets([])
+      await load(false)
     } catch {
-      toast.error('Failed to revoke voucher')
+      toast.error('Failed to revoke vouchers')
     } finally {
       setRevoking(false)
     }
@@ -82,6 +93,23 @@ export function Vouchers() {
         v.username.toLowerCase().includes(search.trim().toLowerCase())
       )
     : vouchers
+
+  const selectedVisible = filtered.filter((v) => selectedUsernames.includes(v.username) && v.is_active)
+
+  async function copySelected() {
+    if (!selectedVisible.length) return
+    const text = selectedVisible
+      .map((v) => `${v.username}\t${v.password ?? ''}`)
+      .join('\n')
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopyState('copied')
+      window.setTimeout(() => setCopyState('idle'), 1800)
+      toast.success(`Copied ${selectedVisible.length} voucher credential${selectedVisible.length === 1 ? '' : 's'}`)
+    } catch {
+      toast.error('Could not copy credentials. Check clipboard permissions.')
+    }
+  }
 
   if (loading) {
     return (
@@ -164,23 +192,49 @@ export function Vouchers() {
         </Button>
       </div>
 
-      <VoucherTable vouchers={filtered} onRevoke={(username) => setRevokeTarget(username)} />
+      {selectedVisible.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-md border bg-card px-3 py-2">
+          <span className="mr-auto text-sm text-muted-foreground" aria-live="polite">
+            {selectedVisible.length} selected
+          </span>
+          <Button variant="outline" size="sm" onClick={copySelected}>
+            {copyState === 'copied' ? <Check size={14} /> : <Copy size={14} />}
+            {copyState === 'copied' ? 'Copied' : 'Copy credentials'}
+          </Button>
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={() => {
+              setBulkRevokeTargets(selectedVisible.map((voucher) => voucher.username))
+              setRevokeTarget('')
+            }}
+          >
+            <Trash2 size={14} />
+            Revoke selected
+          </Button>
+        </div>
+      )}
+
+      <VoucherTable
+        vouchers={filtered}
+        onRevoke={(username) => setRevokeTarget(username)}
+        selectedUsernames={selectedUsernames}
+        onSelectionChange={setSelectedUsernames}
+      />
 
       {/* Revoke confirm dialog */}
       <Dialog
         open={revokeTarget !== null}
-        onOpenChange={(open) => { if (!open) setRevokeTarget(null) }}
+        onOpenChange={(open) => { if (!open) { setRevokeTarget(null); setBulkRevokeTargets([]) } }}
       >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Revoke Voucher</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
-            Are you sure you want to revoke{' '}
-            <span className="font-mono font-semibold text-foreground">
-              {revokeTarget}
-            </span>
-            ? This action cannot be undone.
+            {revokeTarget
+              ? <>Are you sure you want to revoke <span className="font-mono font-semibold text-foreground">{revokeTarget}</span>? This action cannot be undone.</>
+              : <>Are you sure you want to revoke {bulkRevokeTargets.length} selected voucher{bulkRevokeTargets.length === 1 ? '' : 's'}? This action cannot be undone.</>}
           </p>
           <DialogFooter>
             <Button
