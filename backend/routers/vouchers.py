@@ -1,11 +1,12 @@
 import concurrent.futures
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..dependencies import get_current_user, verify_sync_secret
-from ..models import Voucher
-from ..schemas import VoucherOut, GenerateRequest, GeneratedVoucher, VoucherSyncPayload
+from ..models import Voucher, VoucherSale
+from ..schemas import VoucherOut, GenerateRequest, GeneratedVoucher, VoucherSyncPayload, VoucherSaleRequest
 
 router = APIRouter(tags=["vouchers"])
 
@@ -111,3 +112,26 @@ def revoke_voucher(
         v.is_active = False
         db.commit()
     return {"revoked": username}
+
+
+@router.post("/vouchers/{username}/sell")
+def record_voucher_sale(
+    username: str,
+    req: VoucherSaleRequest,
+    db: Session = Depends(get_db),
+    _=Depends(get_current_user),
+):
+    voucher = db.query(Voucher).filter_by(username=username).first()
+    if not voucher:
+        raise HTTPException(status_code=404, detail="Voucher not found")
+    if not voucher.is_active:
+        raise HTTPException(status_code=409, detail="Cannot sell a revoked voucher")
+    if db.query(VoucherSale).filter_by(voucher_id=voucher.id).first():
+        raise HTTPException(status_code=409, detail="Voucher has already been recorded as sold")
+    db.add(VoucherSale(voucher_id=voucher.id, amount_tzs=req.amount_tzs))
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Voucher has already been recorded as sold")
+    return {"username": voucher.username, "amount_tzs": req.amount_tzs, "sold": True}

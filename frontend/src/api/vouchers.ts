@@ -12,6 +12,8 @@ export interface Voucher {
   used_by: string | null
   used_at: string | null
   created_at: string
+  sold_price_tzs?: number | null
+  sold_at?: string | null
 }
 
 export interface GenerateRequest {
@@ -47,4 +49,8 @@ export async function generateVouchers(req: GenerateRequest): Promise<GeneratedV
 
 export async function revokeVoucher(username: string): Promise<void> {
   await client.delete(`/vouchers/${encodeURIComponent(username)}`)
+}
+
+export async function recordVoucherSale(username: string, amountTzs: number): Promise<void> {
+  await client.post(`/vouchers/${encodeURIComponent(username)}/sell`, { amount_tzs: amountTzs })
 }

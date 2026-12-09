@@ -113,6 +113,7 @@ via `/system/scheduler` (requires RouterOS 7+).
 | GET | `/vouchers` | List vouchers (filter by `profile`, `is_active`) |
 | GET | `/vouchers/profiles` | List hotspot profiles from router |
 | POST | `/vouchers/generate` | Generate N vouchers on the router |
+| POST | `/vouchers/{username}/sell` | Record a voucher sale in whole TZS |
 | DELETE | `/vouchers/{username}` | Revoke a voucher |
 | GET | `/sessions/active` | Live active sessions, with last-sync fallback when the router is unavailable |
 | POST | `/sync/vouchers` | Sync agent/router ingest endpoint (requires `X-Sync-Secret`) |
@@ -126,6 +127,12 @@ JWT from `/auth/login`.
 `cache`). A successful live query also refreshes the database snapshot, so the
 dashboard count and sessions view remain useful when the router is temporarily
 unreachable.
+
+Voucher revenue is counted only when an operator records a sale. The voucher
+table's **Sold** action stores the amount received in TZS once per active
+voucher; the dashboard summarizes lifetime and current-month revenue and sale
+counts. Previously generated or router-synced vouchers are not assumed to have
+been sold.
 
 ## Testing
 

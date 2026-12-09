@@ -25,6 +25,8 @@ class VoucherOut(BaseModel):
     used_by: Optional[str] = None
     used_at: Optional[datetime] = None
     created_at: datetime
+    sold_price_tzs: Optional[int] = None
+    sold_at: Optional[datetime] = None
 
     model_config = {"from_attributes": True}
 
@@ -34,6 +36,9 @@ class GenerateRequest(BaseModel):
     prefix: str = ""
     uptime_limit: Optional[str] = None
     data_limit: Optional[str] = None
+
+class VoucherSaleRequest(BaseModel):
+    amount_tzs: int = Field(gt=0, le=100_000_000)
 
 class GeneratedVoucher(BaseModel):
     username: str
@@ -80,3 +85,7 @@ class DashboardSummary(BaseModel):
     active_vouchers: int
     active_sessions: int
     profiles_count: int
+    revenue_tzs: int
+    month_revenue_tzs: int
+    vouchers_sold: int
+    month_vouchers_sold: int

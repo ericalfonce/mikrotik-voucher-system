@@ -1,8 +1,9 @@
 // src/components/VoucherTable.tsx
 import { useState } from 'react'
-import { Copy, Eye, EyeOff, Trash2 } from 'lucide-react'
+import { Banknote, Copy, Eye, EyeOff, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { type Voucher } from '@/api/vouchers'
+import { formatTzs } from '@/lib/currency'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -17,6 +18,7 @@ import {
 interface Props {
   vouchers: Voucher[]
   onRevoke: (username: string) => void
+  onSell: (voucher: Voucher) => void
   selectedUsernames: string[]
   onSelectionChange: (usernames: string[]) => void
 }
@@ -54,7 +56,7 @@ function PasswordCell({ username, password }: { username: string; password: stri
   )
 }
 
-export function VoucherTable({ vouchers, onRevoke, selectedUsernames, onSelectionChange }: Props) {
+export function VoucherTable({ vouchers, onRevoke, onSell, selectedUsernames, onSelectionChange }: Props) {
   const activeVouchers = vouchers.filter((v) => v.is_active)
   const allActiveSelected = activeVouchers.length > 0 && activeVouchers.every((v) => selectedUsernames.includes(v.username))
 
@@ -92,6 +94,7 @@ export function VoucherTable({ vouchers, onRevoke, selectedUsernames, onSelectio
           <TableHead>Uptime Limit</TableHead>
           <TableHead>Data Limit</TableHead>
           <TableHead>Status</TableHead>
+          <TableHead>Sale</TableHead>
           <TableHead>Used By</TableHead>
           <TableHead>Created</TableHead>
           <TableHead></TableHead>
@@ -121,6 +124,11 @@ export function VoucherTable({ vouchers, onRevoke, selectedUsernames, onSelectio
               <Badge variant={v.is_active ? 'default' : 'secondary'}>
                 {v.is_active ? 'Active' : 'Revoked'}
               </Badge>
+            </TableCell>
+            <TableCell className="whitespace-nowrap">
+              {v.sold_price_tzs !== null && v.sold_price_tzs !== undefined
+                ? <span className="text-sm">{formatTzs(v.sold_price_tzs)}</span>
+                : v.is_active && <Button size="sm" variant="outline" aria-label={`Record sale for ${v.username}`} onClick={() => onSell(v)}><Banknote size={14} /> Record sale</Button>}
             </TableCell>
             <TableCell className="font-mono text-xs">{v.used_by ?? '—'}</TableCell>
             <TableCell className="text-xs text-muted-foreground">

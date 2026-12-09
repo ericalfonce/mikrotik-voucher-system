@@ -2,12 +2,13 @@
 import { useEffect, useState, useCallback } from 'react'
 import { Check, Copy, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { getVouchers, revokeVoucher, type Voucher, type GeneratedVoucher } from '@/api/vouchers'
+import { getVouchers, recordVoucherSale, revokeVoucher, type Voucher, type GeneratedVoucher } from '@/api/vouchers'
 import { VoucherTable } from '@/components/VoucherTable'
 import { GenerateModal } from '@/components/GenerateModal'
 import { ExportButtons } from '@/components/ExportButtons'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { formatTzs } from '@/lib/currency'
 import {
   Dialog,
   DialogContent,
@@ -32,6 +33,9 @@ export function Vouchers() {
   const [selectedUsernames, setSelectedUsernames] = useState<string[]>([])
   const [bulkRevokeTargets, setBulkRevokeTargets] = useState<string[]>([])
   const [copyState, setCopyState] = useState<'idle' | 'copied'>('idle')
+  const [saleTarget, setSaleTarget] = useState<Voucher | null>(null)
+  const [saleAmount, setSaleAmount] = useState('')
+  const [savingSale, setSavingSale] = useState(false)
 
   // Generate modal
   const [showGenerate, setShowGenerate] = useState(false)
@@ -84,6 +88,24 @@ export function Vouchers() {
       toast.error('Failed to revoke vouchers')
     } finally {
       setRevoking(false)
+    }
+  }
+
+  async function handleRecordSale(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!saleTarget) return
+    setSavingSale(true)
+    try {
+      const amount = Number(saleAmount)
+      await recordVoucherSale(saleTarget.username, amount)
+      toast.success(`Recorded ${formatTzs(amount)} for ${saleTarget.username}`)
+      setSaleTarget(null)
+      setSaleAmount('')
+      await load(false)
+    } catch {
+      toast.error('Could not record this sale')
+    } finally {
+      setSavingSale(false)
     }
   }
 
@@ -218,6 +240,7 @@ export function Vouchers() {
       <VoucherTable
         vouchers={filtered}
         onRevoke={(username) => setRevokeTarget(username)}
+        onSell={(voucher) => { setSaleTarget(voucher); setSaleAmount('') }}
         selectedUsernames={selectedUsernames}
         onSelectionChange={setSelectedUsernames}
       />
@@ -252,6 +275,43 @@ export function Vouchers() {
               {revoking ? 'Revoking…' : 'Revoke'}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={saleTarget !== null}
+        onOpenChange={(open) => { if (!open && !savingSale) setSaleTarget(null) }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Record Voucher Sale</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleRecordSale} className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Enter the amount received for <span className="font-mono font-semibold text-foreground">{saleTarget?.username}</span>.
+            </p>
+            <div className="space-y-1">
+              <label htmlFor="sale-amount" className="text-sm font-medium">Sale price (TZS)</label>
+              <Input
+                id="sale-amount"
+                type="number"
+                min="1"
+                max="100000000"
+                step="1"
+                required
+                autoFocus
+                value={saleAmount}
+                onChange={(event) => setSaleAmount(event.target.value)}
+                placeholder="e.g. 1000"
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setSaleTarget(null)} disabled={savingSale}>Cancel</Button>
+              <Button type="submit" disabled={savingSale || !saleAmount || Number(saleAmount) < 1}>
+                {savingSale ? 'Saving…' : 'Record sale'}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 

@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
-from sqlalchemy import Column, Integer, String, Boolean, DateTime
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey
+from sqlalchemy.orm import relationship
 from .database import Base
 
 
@@ -27,6 +28,26 @@ class Voucher(Base):
     used_by = Column(String(100), nullable=True)    # MAC address of first connected device
     used_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    sale = relationship("VoucherSale", back_populates="voucher", uselist=False)
+
+    @property
+    def sold_price_tzs(self):
+        return self.sale.amount_tzs if self.sale else None
+
+    @property
+    def sold_at(self):
+        return self.sale.sold_at if self.sale else None
+
+
+class VoucherSale(Base):
+    """A recorded voucher sale; generated vouchers are not revenue until sold."""
+    __tablename__ = "voucher_sales"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    voucher_id = Column(Integer, ForeignKey("vouchers.id"), unique=True, nullable=False)
+    amount_tzs = Column(Integer, nullable=False)
+    sold_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+    voucher = relationship("Voucher", back_populates="sale")
 
 
 class HotspotSession(Base):
